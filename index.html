@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gemini Janken Showdown</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'M PLUS Rounded 1c', 'sans-serif'],
+                    },
+                    colors: {
+                        space: {
+                            900: '#0B0D17',
+                            800: '#141724',
+                            700: '#1E2235',
+                            600: '#2A304B',
+                        },
+                        gemini: {
+                            blue: '#4285F4',
+                            purple: '#9B51E0',
+                            pink: '#E251B5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background: radial-gradient(circle at center, #1b1f38 0%, #0b0d17 100%);
+            overflow-x: hidden;
+        }
+        .gemini-gradient {
+            background: linear-gradient(135deg, #4285F4 0%, #9B51E0 50%, #E251B5 100%);
+        }
+        .gemini-border-glow {
+            box-shadow: 0 0 15px rgba(155, 81, 224, 0.4);
+        }
+        .canvas-container canvas {
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="text-white font-sans min-h-screen flex flex-col justify-between">
+
+    <!-- Header -->
+    <header class="border-b border-gray-800 bg-space-900/80 backdrop-blur-md sticky top-0 z-50 px-4 py-3">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl gemini-gradient flex items-center justify-center shadow-lg animate-pulse">
+                    <i class="fa-solid fa-robot text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black tracking-wider bg-clip-text text-transparent gemini-gradient">GEMINI JANKEN</h1>
+                    <p class="text-xs text-gray-400 font-semibold">AI Mind Reader Showdown</p>
+                </div>
+            </div>
+            <!-- API Key Status and Reset -->
+            <div class="flex items-center space-x-3">
+                <button id="reset-stats-btn" class="px-3 py-1.5 bg-gray-800 hover:bg-red-600/30 border border-gray-700 hover:border-red-500/50 rounded-lg text-xs font-bold transition-all flex items-center gap-1">
+                    <i class="fa-solid fa-rotate-left"></i> 戦績リセット
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-6xl w-full mx-auto p-4 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left Side: Gemini Opponent (4 Cols) -->
+        <div class="lg:col-span-5 bg-space-800/60 border border-gray-800 rounded-2xl p-6 flex flex-col items-center gap-6 backdrop-blur-sm shadow-xl relative overflow-hidden">
+            <!-- Background glow effect -->
+            <div class="absolute -top-24 -left-24 w-48 h-48 rounded-full bg-gemini-purple/20 blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-48 h-48 rounded-full bg-gemini-pink/10 blur-3xl pointer-events-none"></div>
+
+            <!-- Score / Record Board -->
+            <div class="w-full flex justify-between items-center bg-space-900/50 border border-gray-800 rounded-xl p-3 text-center">
+                <div>
+                    <div class="text-xs text-gray-400 font-semibold">YOU</div>
+                    <div id="player-score" class="text-2xl font-black text-gemini-blue">0</div>
+                </div>
+                <div class="h-8 w-[1px] bg-gray-800"></div>
+                <div>
+                    <div class="text-xs text-gray-400 font-semibold">DRAW</div>
+                    <div id="draws-score" class="text-2xl font-black text-gray-400">0</div>
+                </div>
+                <div class="h-8 w-[1px] bg-gray-800"></div>
+                <div>
+                    <div class="text-xs text-gray-400 font-semibold">GEMINI</div>
+                    <div id="gemini-score" class="text-2xl font-black text-gemini-pink">0</div>
+                </div>
+            </div>
+
+            <!-- Interactive Gemini Bot Avatar Face -->
+            <div class="relative w-48 h-48 flex items-center justify-center">
+                <!-- Aura Glow ring -->
+                <div id="gemini-aura" class="absolute inset-0 rounded-full bg-gradient-to-tr from-gemini-blue via-gemini-purple to-gemini-pink opacity-30 blur-md animate-spin-slow"></div>
+                
+                <!-- Core Robot Face -->
+                <div class="w-40 h-40 rounded-full bg-space-900 border-2 border-space-600 flex flex-col items-center justify-center z-10 shadow-inner relative">
+                    <!-- SVG Expression Holder -->
+                    <svg id="gemini-face" class="w-32 h-32" viewBox="0 0 100 100">
+                        <!-- Head base -->
+                        <circle cx="50" cy="50" r="42" fill="none" />
+                        <!-- Eyes and mouth states will be injected via JS -->
+                        <g id="face-elements">
+                            <!-- Default Normal Eye Left -->
+                            <ellipse cx="35" cy="45" rx="6" ry="6" fill="#4285F4" class="transition-all duration-300" id="eye-l"/>
+                            <!-- Default Normal Eye Right -->
+                            <ellipse cx="65" cy="45" rx="6" ry="6" fill="#4285F4" class="transition-all duration-300" id="eye-r"/>
+                            <!-- Cheeks -->
+                            <circle cx="28" cy="54" r="4" fill="#E251B5" opacity="0.4"/>
+                            <circle cx="72" cy="54" r="4" fill="#E251B5" opacity="0.4"/>
+                            <!-- Mouth -->
+                            <path d="M 40 60 Q 50 65 60 60" stroke="#9B51E0" stroke-width="4" stroke-linecap="round" fill="none" id="mouth-path" class="transition-all duration-300"/>
+                        </g>
+                    </svg>
+                </div>
+            </div>
+
+            <!-- Gemini dialogue bubble -->
+            <div class="w-full bg-space-900/80 border border-gray-700/60 rounded-xl p-4 relative min-h-[90px] flex flex-col justify-between">
+                <!-- Speech Arrow -->
+                <div class="absolute -top-2 left-1/2 transform -translate-x-1/2 w-4 h-4 bg-space-900 border-l border-t border-gray-700/60 rotate-45"></div>
+                <p id="gemini-bubble" class="text-sm font-semibold text-gray-200 text-center italic">「私の知能に挑戦するとは、良い度胸ですね。手加減はしませんよ！」</p>
+                <div class="flex justify-end mt-2">
+                    <button id="speak-last-btn" class="text-xs text-gemini-blue hover:text-white flex items-center gap-1 opacity-60 hover:opacity-100 transition-all">
+                        <i class="fa-solid fa-volume-high"></i> もう一度喋る
+                    </button>
+                </div>
+            </div>
+
+            <!-- AI Status / Choice Display -->
+            <div class="w-full flex flex-col gap-2">
+                <span class="text-xs text-gray-400 font-bold uppercase tracking-wider text-center">Geminiの出した手</span>
+                <div id="gemini-hand-display" class="h-20 bg-space-900/50 rounded-xl border border-gray-800 flex items-center justify-center text-5xl">
+                    ❔
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: User Action Area (7 Cols) -->
+        <div class="lg:col-span-7 flex flex-col gap-6 w-full">
+            
+            <!-- Mode Selector Tabs -->
+            <div class="bg-space-800/40 border border-gray-800 p-1 rounded-xl flex gap-1">
+                <button onclick="switchMode('classic')" id="tab-classic" class="flex-1 py-2 px-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 bg-space-600 text-white shadow-md">
+                    <i class="fa-solid fa-hand"></i> クラシック
+                </button>
+                <button onclick="switchMode('sketch')" id="tab-sketch" class="flex-1 py-2 px-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-space-700">
+                    <i class="fa-solid fa-palette"></i> スケッチ認識
+                </button>
+                <button onclick="switchMode('camera')" id="tab-camera" class="flex-1 py-2 px-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-space-700">
+                    <i class="fa-solid fa-camera"></i> カメラ認識
+                </button>
+            </div>
+
+            <!-- Content Area for Modes -->
+            <div class="bg-space-800/60 border border-gray-800 rounded-2xl p-6 shadow-xl backdrop-blur-sm min-h-[350px] flex flex-col justify-between">
+                
+                <!-- MODE 1: CLASSIC MODE -->
+                <div id="panel-classic" class="flex flex-col items-center justify-center gap-6 h-full py-4">
+                    <h3 class="text-lg font-bold text-gray-300">あなたの一手を選択してください</h3>
+                    <div class="grid grid-cols-3 gap-4 w-full max-w-sm">
+                        <button onclick="selectClassicMove('ROCK')" class="classic-choice-btn h-24 bg-space-900 border border-gray-700 hover:border-gemini-blue hover:scale-105 rounded-2xl flex flex-col items-center justify-center gap-2 transition-all active:scale-95 shadow-md">
+                            <span class="text-4xl">✊</span>
+                            <span class="text-xs font-bold text-gray-400">グー (ROCK)</span>
+                        </button>
+                        <button onclick="selectClassicMove('SCISSORS')" class="classic-choice-btn h-24 bg-space-900 border border-gray-700 hover:border-gemini-purple hover:scale-105 rounded-2xl flex flex-col items-center justify-center gap-2 transition-all active:scale-95 shadow-md">
+                            <span class="text-4xl">✌️</span>
+                            <span class="text-xs font-bold text-gray-400">チョキ (SCISSORS)</span>
+                        </button>
+                        <button onclick="selectClassicMove('PAPER')" class="classic-choice-btn h-24 bg-space-900 border border-gray-700 hover:border-gemini-pink hover:scale-105 rounded-2xl flex flex-col items-center justify-center gap-2 transition-all active:scale-95 shadow-md">
+                            <span class="text-4xl">🖐️</span>
+                            <span class="text-xs font-bold text-gray-400">パー (PAPER)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- MODE 2: SKETCH MODE -->
+                <div id="panel-sketch" class="hidden flex-col items-center gap-4">
+                    <div class="w-full flex justify-between items-center">
+                        <div>
+                            <h3 class="text-md font-bold text-gray-200">手書きキャンバス</h3>
+                            <p class="text-xs text-gray-400">グー✊、チョキ✌️、パー🖐️のイラストを描いてください</p>
+                        </div>
+                        <button onclick="clearCanvas()" class="px-3 py-1 bg-gray-900 hover:bg-gray-800 text-xs font-bold border border-gray-700 rounded-lg flex items-center gap-1 transition-all">
+                            <i class="fa-solid fa-eraser"></i> クリア
+                        </button>
+                    </div>
+                    
+                    <!-- Canvas Box -->
+                    <div class="canvas-container w-full aspect-video max-w-md bg-white rounded-xl overflow-hidden border border-gray-300 shadow-inner relative">
+                        <canvas id="sketch-canvas" class="w-full h-full cursor-crosshair"></canvas>
+                        <div class="absolute bottom-2 left-2 flex gap-1 pointer-events-none">
+                            <div class="bg-space-900/80 px-2 py-0.5 rounded text-[10px] text-gray-300 font-bold">筆太さ: 5px</div>
+                            <div class="bg-space-900/80 px-2 py-0.5 rounded text-[10px] text-gray-300 font-bold">色: 黒</div>
+                        </div>
+                    </div>
+
+                    <!-- Scan Trigger Button -->
+                    <button onclick="scanDrawingWithGemini()" id="sketch-scan-btn" class="w-full max-w-md py-3 rounded-xl bg-gradient-to-r from-gemini-blue to-gemini-purple hover:opacity-90 font-bold text-sm tracking-wide shadow-lg flex items-center justify-center gap-2 transition-all">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> 描いた手をGeminiで読み取る
+                    </button>
+                </div>
+
+                <!-- MODE 3: CAMERA MODE -->
+                <div id="panel-camera" class="hidden flex-col items-center gap-4">
+                    <h3 class="text-md font-bold text-gray-200">Webカメラで手をキャプチャ</h3>
+                    <p class="text-xs text-gray-400">カメラに手を出して「キャプチャして認識」を押してください</p>
+                    
+                    <!-- Video Container -->
+                    <div class="w-full aspect-video max-w-md bg-black rounded-xl overflow-hidden border border-gray-800 shadow-lg relative flex items-center justify-center">
+                        <video id="webcam-video" autoplay playsinline class="w-full h-full object-cover scale-x-[-1]"></video>
+                        <canvas id="camera-canvas" class="hidden"></canvas>
+                        
+                        <!-- Overlay guide/frame -->
+                        <div class="absolute inset-4 border-2 border-dashed border-gemini-blue/40 rounded-lg pointer-events-none flex items-center justify-center">
+                            <span class="text-xs text-gemini-blue bg-space-900/80 px-3 py-1 rounded-full font-bold">ここに手を出してください</span>
+                        </div>
+
+                        <!-- Fallback message if webcam fails -->
+                        <div id="webcam-fallback" class="absolute inset-0 bg-space-900 flex flex-col items-center justify-center p-4 text-center hidden">
+                            <i class="fa-solid fa-video-slash text-3xl text-gray-500 mb-2"></i>
+                            <p class="text-xs text-gray-300">カメラが検出されなかったか、アクセスが拒否されました。</p>
+                            <button onclick="initCamera()" class="mt-3 px-3 py-1.5 bg-gemini-blue rounded-lg text-xs font-bold">カメラ再試行</button>
+                        </div>
+                    </div>
+
+                    <!-- Capture Button -->
+                    <button onclick="captureCameraAndScan()" id="camera-scan-btn" class="w-full max-w-md py-3 rounded-xl bg-gradient-to-r from-gemini-purple to-gemini-pink hover:opacity-90 font-bold text-sm tracking-wide shadow-lg flex items-center justify-center gap-2 transition-all">
+                        <i class="fa-solid fa-camera"></i> 写真を撮ってGeminiでジェスチャーを認識
+                    </button>
+                </div>
+
+                <!-- User Choice Selection Box (Always updated and visible) -->
+                <div class="mt-6 pt-4 border-t border-gray-800/80 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs text-gray-400 font-bold uppercase tracking-wider block">あなたの選んだ手</span>
+                        <div id="user-hand-display" class="text-2xl font-black mt-1 flex items-center gap-2">
+                            <span>選択されていません</span>
+                        </div>
+                    </div>
+                    
+                    <button id="play-btn" disabled class="px-6 py-3 rounded-xl bg-gray-700 text-gray-400 font-black tracking-widest text-base shadow-lg transition-all flex items-center gap-2 cursor-not-allowed">
+                        <i class="fa-solid fa-fire"></i> 勝負する！
+                    </button>
+                </div>
+            </div>
+
+            <!-- Match history log list -->
+            <div class="bg-space-800/40 border border-gray-800 rounded-2xl p-4">
+                <span class="text-xs text-gray-400 font-bold uppercase tracking-wider block mb-3">対戦履歴</span>
+                <div id="match-log" class="flex flex-col gap-2 max-h-[120px] overflow-y-auto pr-2 text-sm text-gray-300">
+                    <p class="text-gray-500 text-xs italic">対戦が始まるとここに履歴が記録されます。</p>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Full screen or modal-like interactive loading state for API calls -->
+    <div id="api-loading" class="fixed inset-0 bg-space-900/90 z-50 flex flex-col items-center justify-center hidden">
+        <div class="relative w-24 h-24 flex items-center justify-center">
+            <div class="absolute inset-0 rounded-full border-4 border-gemini-purple/20 border-t-gemini-pink animate-spin"></div>
+            <i class="fa-solid fa-wand-magic-sparkles text-2xl text-gemini-blue animate-pulse"></i>
+        </div>
+        <h3 id="loading-text" class="text-lg font-bold mt-6 tracking-wide text-transparent bg-clip-text gemini-gradient">Geminiに接続しています...</h3>
+        <p id="loading-subtext" class="text-xs text-gray-400 mt-2">最強の知能に手を選ばせています</p>
+    </div>
+
+    <!-- Match Outcome overlay popup -->
+    <div id="result-overlay" class="fixed inset-0 bg-space-900/90 z-40 flex flex-col items-center justify-center hidden p-4">
+        <div class="w-full max-w-md bg-space-800 border-2 border-gray-700/60 p-8 rounded-3xl flex flex-col items-center gap-6 shadow-2xl relative overflow-hidden">
+            <!-- Animated flare background -->
+            <div id="result-glow" class="absolute -inset-10 opacity-30 blur-2xl pointer-events-none rounded-full"></div>
+
+            <h2 id="result-title" class="text-4xl font-black tracking-widest mb-2 scale-110">LOSE</h2>
+            
+            <div class="flex items-center gap-8 my-4">
+                <div class="text-center">
+                    <span class="text-xs text-gray-400 font-bold uppercase block mb-1">YOU</span>
+                    <div id="result-user-icon" class="w-16 h-16 bg-space-900 border border-gray-700 rounded-2xl flex items-center justify-center text-4xl shadow-inner">✊</div>
+                </div>
+                <div class="text-xl text-gray-500 font-bold">VS</div>
+                <div class="text-center">
+                    <span class="text-xs text-gray-400 font-bold uppercase block mb-1">GEMINI</span>
+                    <div id="result-gemini-icon" class="w-16 h-16 bg-space-900 border border-gray-700 rounded-2xl flex items-center justify-center text-4xl shadow-inner">🖐️</div>
+                </div>
+            </div>
+
+            <p id="result-commentary" class="text-sm font-semibold text-center italic text-gray-200">「ふふふ。あなたの思考は全て読み通り。もっと本気を出してください！」</p>
+
+            <button onclick="closeResultOverlay()" class="w-full py-3 rounded-xl bg-gradient-to-r from-gemini-blue via-gemini-purple to-gemini-pink hover:opacity-90 font-black text-sm tracking-wider shadow-lg transition-all active:scale-95">
+                次戦に進む
+            </button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center py-4 border-t border-gray-800 bg-space-900/50 text-xs text-gray-500 mt-8">
+        <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <span>Powered by Gemini 3.1 Flash API</span>
+            <span>&copy; 2026 Gemini Janken Showdown. All rights reserved.</span>
+        </div>
+    </footer>
+
+    <script>
+        // API Base configuration
+        const API_KEY = ""; // Kept empty as canvas will auto-provide during runtime
+        const TEXT_MODEL_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${API_KEY}`;
+        const TTS_MODEL_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${API_KEY}`;
+
+        // Game State Variables
+        let currentMode = 'classic';
+        let selectedUserMove = null; // 'ROCK' | 'PAPER' | 'SCISSORS'
+        let selectedUserIcon = '✊';
+        let playerHistory = []; // array of user moves like ['ROCK', 'PAPER'] to feed into Gemini AI for patterns
+        
+        let stats = {
+            wins: 0,
+            losses: 0,
+            draws: 0,
+            streak: 0
+        };
+
+        // Cache last speech audio to re-play
+        let lastAudioUrl = null;
+
+        // Load stats from localstorage
+        if (localStorage.getItem('janken_stats')) {
+            try {
+                stats = JSON.parse(localStorage.getItem('janken_stats'));
+                updateScoresDisplay();
+            } catch (e) {
+                console.error("Failed loading stats", e);
+            }
+        }
+
+        // SVG faces parameters
+        const faceMouth = document.getElementById('mouth-path');
+        const eyeL = document.getElementById('eye-l');
+        const eyer = document.getElementById('eye-r');
+        const geminiAura = document.getElementById('gemini-aura');
+
+        // Set face expressions
+        function setFaceExpression(expression) {
+            switch(expression) {
+                case 'idle':
+                    faceMouth.setAttribute('d', 'M 40 60 Q 50 65 60 60'); // Small smirk
+                    eyeL.setAttribute('ry', '6'); eyeL.setAttribute('cy', '45');
+                    eyer.setAttribute('ry', '6'); eyer.setAttribute('cy', '45');
+                    geminiAura.className = "absolute inset-0 rounded-full bg-gradient-to-tr from-gemini-blue via-gemini-purple to-gemini-pink opacity-30 blur-md animate-pulse";
+                    break;
+                case 'thinking':
+                    faceMouth.setAttribute('d', 'M 45 60 L 55 60'); // Straight neutral lip
+                    eyeL.setAttribute('ry', '2'); eyeL.setAttribute('cy', '45');
+                    eyer.setAttribute('ry', '2'); eyer.setAttribute('cy', '45');
+                    geminiAura.className = "absolute inset-0 rounded-full bg-gradient-to-tr from-gemini-blue to-gemini-purple opacity-50 blur-md animate-spin";
+                    break;
+                case 'win': // Gemini wins
+                    faceMouth.setAttribute('d', 'M 35 55 Q 50 70 65 55'); // Big happy grin
+                    eyeL.setAttribute('ry', '3'); eyeL.setAttribute('cy', '43');
+                    eyer.setAttribute('ry', '3'); eyer.setAttribute('cy', '43');
+                    geminiAura.className = "absolute inset-0 rounded-full bg-gemini-pink opacity-50 blur-lg animate-pulse";
+                    break;
+                case 'lose': // Gemini loses
+                    faceMouth.setAttribute('d', 'M 40 65 Q 50 55 60 65'); // Frown
+                    eyeL.setAttribute('ry', '6'); eyeL.setAttribute('cy', '47');
+                    eyer.setAttribute('ry', '6'); eyer.setAttribute('cy', '47');
+                    geminiAura.className = "absolute inset-0 rounded-full bg-gemini-blue opacity-40 blur-md";
+                    break;
+                case 'draw':
+                    faceMouth.setAttribute('d', 'M 40 60 Q 50 58 60 60'); // Flat curios
+                    eyeL.setAttribute('ry', '5'); eyeL.setAttribute('cy', '45');
+                    eyer.setAttribute('ry', '5'); eyer.setAttribute('cy', '45');
+                    geminiAura.className = "absolute inset-0 rounded-full bg-gray-500 opacity-30 blur-md";
+                    break;
+            }
+        }
+
+        // Drawing Board Canvas Operations
+        const canvas = document.getElementById('sketch-canvas');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false;
+
+        function initCanvas() {
+            // Setup sizing correctly relative to display
+            const rect = canvas.parentNode.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 5;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Add Mouse Handlers
+            canvas.addEventListener('mousedown', startDrawing);
+            canvas.addEventListener('mousemove', draw);
+            canvas.addEventListener('mouseup', stopDrawing);
+            canvas.addEventListener('mouseleave', stopDrawing);
+
+            // Add Touch Handlers
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const mouseEvent = new MouseEvent('mousedown', {
+                    clientX: touch.clientX,
+                    clientY: touch.clientY
+                });
+                canvas.dispatchEvent(mouseEvent);
+            });
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const touch = e.touches[0];
+                const mouseEvent = new MouseEvent('mousemove', {
+                    clientX: touch.clientX,
+                    clientY: touch.clientY
+                });
+                canvas.dispatchEvent(mouseEvent);
+            });
+            canvas.addEventListener('touchend', (e) => {
+                const mouseEvent = new MouseEvent('mouseup', {});
+                canvas.dispatchEvent(mouseEvent);
+            });
+        }
+
+        function startDrawing(e) {
+            isDrawing = true;
+            ctx.beginPath();
+            const rect = canvas.getBoundingClientRect();
+            ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+        }
+
+        function draw(e) {
+            if (!isDrawing) return;
+            const rect = canvas.getBoundingClientRect();
+            ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+            ctx.stroke();
+        }
+
+        function stopDrawing() {
+            isDrawing = false;
+        }
+
+        function clearCanvas() {
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // Camera Capture Operations
+        const webcamVideo = document.getElementById('webcam-video');
+        const cameraCanvas = document.getElementById('camera-canvas');
+        const webcamFallback = document.getElementById('webcam-fallback');
+        let cameraStream = null;
+
+        async function initCamera() {
+            webcamFallback.classList.add('hidden');
+            try {
+                if (cameraStream) {
+                    cameraStream.getTracks().forEach(track => track.stop());
+                }
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user' },
+                    audio: false
+                });
+                webcamVideo.srcObject = cameraStream;
+            } catch (err) {
+                console.error("Camera initialization failure", err);
+                webcamFallback.classList.remove('hidden');
+            }
+        }
+
+        // Switch panel modes
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            // Toggle active tabs
+            const tabs = ['classic', 'sketch', 'camera'];
+            tabs.forEach(t => {
+                const tabEl = document.getElementById(`tab-${t}`);
+                const panelEl = document.getElementById(`panel-${t}`);
+                if (t === mode) {
+                    tabEl.className = "flex-1 py-2 px-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 bg-space-600 text-white shadow-md";
+                    panelEl.classList.remove('hidden');
+                    panelEl.classList.add('flex');
+                } else {
+                    tabEl.className = "flex-1 py-2 px-3 rounded-lg text-sm font-bold transition-all flex items-center justify-center gap-2 text-gray-400 hover:text-white hover:bg-space-700";
+                    panelEl.classList.add('hidden');
+                    panelEl.classList.remove('flex');
+                }
+            });
+
+            // Specific action on activation
+            if (mode === 'sketch') {
+                setTimeout(initCanvas, 100);
+            } else if (mode === 'camera') {
+                initCamera();
+            } else {
+                // stop webcam to preserve bandwidth/battery when switching back
+                if (cameraStream) {
+                    cameraStream.getTracks().forEach(track => track.stop());
+                    cameraStream = null;
+                }
+            }
+
+            // Reset selected user move until decided in the mode
+            resetSelection();
+        }
+
+        // Reset state between rounds
+        function resetSelection() {
+            selectedUserMove = null;
+            document.getElementById('user-hand-display').innerHTML = `<span>選択されていません</span>`;
+            
+            const playBtn = document.getElementById('play-btn');
+            playBtn.disabled = true;
+            playBtn.className = "px-6 py-3 rounded-xl bg-gray-700 text-gray-400 font-black tracking-widest text-base shadow-lg transition-all flex items-center gap-2 cursor-not-allowed";
+            
+            // clear dynamic button styling in classic
+            document.querySelectorAll('.classic-choice-btn').forEach(btn => {
+                btn.classList.remove('border-gemini-blue', 'border-gemini-purple', 'border-gemini-pink', 'scale-105', 'bg-space-700');
+                btn.classList.add('border-gray-700', 'bg-space-900');
+            });
+        }
+
+        // Classic mode pick handler
+        function selectClassicMove(move) {
+            selectedUserMove = move;
+            
+            // Style active element and deactivate others
+            document.querySelectorAll('.classic-choice-btn').forEach(btn => {
+                btn.classList.remove('border-gemini-blue', 'border-gemini-purple', 'border-gemini-pink', 'scale-105', 'bg-space-700');
+                btn.classList.add('border-gray-700', 'bg-space-900');
+            });
+
+            const btnMap = {
+                'ROCK': { index: 0, color: 'border-gemini-blue', icon: '✊', label: 'グー (ROCK)' },
+                'SCISSORS': { index: 1, color: 'border-gemini-purple', icon: '✌️', label: 'チョキ (SCISSORS)' },
+                'PAPER': { index: 2, color: 'border-gemini-pink', icon: '🖐️', label: 'パー (PAPER)' }
+            };
+
+            const target = btnMap[move];
+            selectedUserIcon = target.icon;
+            const targetBtn = document.querySelectorAll('.classic-choice-btn')[target.index];
+            targetBtn.classList.add(target.color, 'scale-105', 'bg-space-700');
+            targetBtn.classList.remove('border-gray-700', 'bg-space-900');
+
+            document.getElementById('user-hand-display').innerHTML = `
+                <span class="text-3xl">${target.icon}</span>
+                <span class="text-sm font-black bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">${target.label}</span>
+            `;
+
+            enablePlayButton();
+        }
+
+        function enablePlayButton() {
+            const playBtn = document.getElementById('play-btn');
+            playBtn.removeAttribute('disabled');
+            playBtn.className = "px-6 py-3 rounded-xl bg-gradient-to-r from-gemini-blue via-gemini-purple to-gemini-pink text-white font-black tracking-widest text-base shadow-lg hover:opacity-90 hover:scale-105 active:scale-95 transition-all cursor-pointer";
+        }
+
+        // Helper: Convert canvas/blob to raw base64 without meta prefix for Gemini API inlineData
+        function getCleanBase64(base64Data) {
+            return base64Data.split(',')[1];
+        }
+
+        // Scan hand drawing utilizing Gemini Vision API
+        async function scanDrawingWithGemini() {
+            const dataUrl = canvas.toDataURL('image/png');
+            const cleanBase64 = getCleanBase64(dataUrl);
+
+            showLoading("あなたの手書きイラストを解読中...", "Geminiの目がスケッチを分析しています");
+
+            try {
+                const prompt = "あなたはじゃんけんの審判です。この白黒の手書きスケッチ画像を解析してください。✊(グー / ROCK)、✌️(チョキ / SCISSORS)、🖐️(パー / PAPER)のどれを描いているか、形状の特徴から判断してください。返答は必ず、以下の単語リストから最も近い英語1単語のみを大文字で出力してください。説明や前置きは一切不要です。\n\n単語リスト: 'ROCK', 'SCISSORS', 'PAPER'";
+                
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            {
+                                inlineData: {
+                                    mimeType: "image/png",
+                                    data: cleanBase64
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "text/plain"
+                    }
+                };
+
+                const response = await fetch(TEXT_MODEL_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const rawPrediction = result.candidates?.[0]?.content?.parts?.[0]?.text?.trim().toUpperCase();
+                
+                hideLoading();
+
+                // Match response to game choices
+                let parsedMove = 'ROCK'; // fallback
+                if (rawPrediction.includes('SCISSORS')) parsedMove = 'SCISSORS';
+                else if (rawPrediction.includes('PAPER')) parsedMove = 'PAPER';
+                else if (rawPrediction.includes('ROCK')) parsedMove = 'ROCK';
+
+                const iconMap = { 'ROCK': '✊', 'SCISSORS': '✌️', 'PAPER': '🖐️' };
+                const labelMap = { 'ROCK': 'グー (ROCK)', 'SCISSORS': 'チョキ (SCISSORS)', 'PAPER': 'パー (PAPER)' };
+
+                selectedUserMove = parsedMove;
+                selectedUserIcon = iconMap[parsedMove];
+
+                document.getElementById('user-hand-display').innerHTML = `
+                    <span class="text-3xl">${selectedUserIcon}</span>
+                    <span class="text-sm font-black bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">${labelMap[parsedMove]} <span class="text-xs text-gemini-blue font-semibold">(Geminiが認識しました)</span></span>
+                `;
+
+                enablePlayButton();
+
+            } catch (err) {
+                console.error("Failed vision sketch analysis", err);
+                hideLoading();
+                showErrorNotification("描画認識エラー", "スケッチを正しく読み取れませんでした。もう一度お試しください。");
+            }
+        }
+
+        // Scan webcam gesture utilizing Gemini Vision API
+        async function captureCameraAndScan() {
+            if (!cameraStream) {
+                showErrorNotification("カメラ未起動", "カメラを起動してから再度お試しください。");
+                return;
+            }
+
+            const videoWidth = webcamVideo.videoWidth;
+            const videoHeight = webcamVideo.videoHeight;
+            cameraCanvas.width = videoWidth;
+            cameraCanvas.height = videoHeight;
+
+            const camCtx = cameraCanvas.getContext('2d');
+            // Draw video frame to hidden canvas, applying horizontal mirror
+            camCtx.translate(videoWidth, 0);
+            camCtx.scale(-1, 1);
+            camCtx.drawImage(webcamVideo, 0, 0, videoWidth, videoHeight);
+
+            const dataUrl = cameraCanvas.toDataURL('image/jpeg', 0.85);
+            const cleanBase64 = getCleanBase64(dataUrl);
+
+            showLoading("Webカメラのジェスチャーを認識中...", "Geminiの眼があなたの手のサインを見抜こうとしています");
+
+            try {
+                const prompt = "あなたはじゃんけんのプロの審判です。このWebカメラで撮影した手のジェスチャー画像を認識してください。✊(グー / ROCK)、✌️(チョキ / SCISSORS)、🖐️(パー / PAPER)のいずれかを行っているはずです。背景ノイズを無視し、撮影された手の形を読み取って、最も合致する1単語を大文字の英語だけで出力してください。例外はありません。\n\n単語リスト: 'ROCK', 'SCISSORS', 'PAPER'";
+                
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            {
+                                inlineData: {
+                                    mimeType: "image/jpeg",
+                                    data: cleanBase64
+                                }
+                            }
+                        ]
+                    }]
+                };
+
+                const response = await fetch(TEXT_MODEL_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const rawPrediction = result.candidates?.[0]?.content?.parts?.[0]?.text?.trim().toUpperCase();
+                
+                hideLoading();
+
+                let parsedMove = 'ROCK'; // default fallback
+                if (rawPrediction.includes('SCISSORS')) parsedMove = 'SCISSORS';
+                else if (rawPrediction.includes('PAPER')) parsedMove = 'PAPER';
+                else if (rawPrediction.includes('ROCK')) parsedMove = 'ROCK';
+
+                const iconMap = { 'ROCK': '✊', 'SCISSORS': '✌️', 'PAPER': '🖐️' };
+                const labelMap = { 'ROCK': 'グー (ROCK)', 'SCISSORS': 'チョキ (SCISSORS)', 'PAPER': 'パー (PAPER)' };
+
+                selectedUserMove = parsedMove;
+                selectedUserIcon = iconMap[parsedMove];
+
+                document.getElementById('user-hand-display').innerHTML = `
+                    <span class="text-3xl">${selectedUserIcon}</span>
+                    <span class="text-sm font-black bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400">${labelMap[parsedMove]} <span class="text-xs text-gemini-purple font-semibold">(カメラ認識成功)</span></span>
+                `;
+
+                enablePlayButton();
+
+            } catch (err) {
+                console.error("Failed vision camera analysis", err);
+                hideLoading();
+                showErrorNotification("ジェスチャー認識エラー", "カメラの映像からジェスチャーを検出できませんでした。手が明るい背景等で隠れていないか確認してください。");
+            }
+        }
+
+        // Play Showdown round
+        document.getElementById('play-btn').addEventListener('click', playRound);
+
+        async function playRound() {
+            if (!selectedUserMove) return;
+
+            setFaceExpression('thinking');
+            showLoading("Geminiが戦略を構築中...", "あなたの過去のクセと心理をAI分析しています...");
+
+            try {
+                // Compile matching context parameters for Gemini
+                const historyStr = playerHistory.slice(-10).join(', ') || '履歴なし';
+                const userWins = stats.wins;
+                const aiWins = stats.losses;
+                const draws = stats.draws;
+
+                const prompt = `あなたは心理学とパターン認識を極めた『じゃんけん対戦AI Gemini』です。
+プレイヤーの直近の心理を読み解き、心理戦のトークをしながらじゃんけんを行います。
+今回はプレイヤーの手を予測して、それに対する勝利手を決定してください。
+
+【現在の状況】
+- プレイヤーの直近の出し手履歴 (左が古い): [${historyStr}]
+- これまでの戦績: あなたの${aiWins}勝, プレイヤーの${userWins}勝, 引き分け${draws}回
+
+【ミッション】
+1. あなたの手 ('ROCK', 'SCISSORS', 'PAPER') を決めてください。
+2. 対戦結果（プレイヤーの選択：${selectedUserMove}）に応じた返答メッセージを日本語で作成してください。
+必ず以下のJSONフォーマットのみで返答してください。余計なマークダウンやバックトラック記号（\`\`\`json等）は外して、直接プレーンなJSONオブジェクトを1行または整形したテキストで出力してください。
+
+【JSONスキーマ】
+{
+  "aiMove": "ROCK" | "SCISSORS" | "PAPER",
+  "thinking": "対戦決定前のプレイヤーへの心理的な仕掛け・探りを入れる挑発メッセージ(30字以内)",
+  "reactionIfAiWins": "あなたが勝ったときのドヤ顔の勝利メッセージ(50字以内)",
+  "reactionIfAiLoses": "あなたが負けたときの悔しがりメッセージ(50字以内)",
+  "reactionIfTie": "引き分けのときの驚き・リベンジメッセージ(50字以内)"
+}`;
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [{ text: prompt }]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json"
+                    }
+                };
+
+                const response = await fetch(TEXT_MODEL_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                
+                let gameResponse;
+                try {
+                    gameResponse = JSON.parse(jsonText);
+                } catch(e) {
+                    // Fallback JSON in case of structure issues
+                    console.warn("JSON Parse exception. Using backup", jsonText);
+                    const moves = ['ROCK', 'SCISSORS', 'PAPER'];
+                    const randomMove = moves[Math.floor(Math.random() * 3)];
+                    gameResponse = {
+                        aiMove: randomMove,
+                        thinking: "あなたの心を見透かしましたよ...",
+                        reactionIfAiWins: "ふふ、やはり私の戦略が上でしたね。",
+                        reactionIfAiLoses: "そんな、私の計算に狂いが生じるなんて！",
+                        reactionIfTie: "お互い、同じ心理を読んでいたようですね。"
+                    };
+                }
+
+                hideLoading();
+
+                // Start Visual Countdown/Thinking dialogue in the dialog bubble before showing match outcome
+                document.getElementById('gemini-bubble').innerText = `「${gameResponse.thinking}」`;
+                // Play Speech Audio for Gemini's psychological teasing
+                await speakDialogue(gameResponse.thinking);
+
+                // Wait 2.2 seconds before showing results
+                setTimeout(() => {
+                    executeBattleResolution(gameResponse);
+                }, 2200);
+
+            } catch (err) {
+                console.error("Showdown processing error", err);
+                hideLoading();
+                setFaceExpression('idle');
+                showErrorNotification("通信エラー", "Geminiとの交信に失敗しました。もう一度勝負ボタンを押してください。");
+            }
+        }
+
+        // Execute battle outcomes, score adjustment and TTS reaction
+        async function executeBattleResolution(gameResponse) {
+            const aiMove = gameResponse.aiMove;
+            const userMove = selectedUserMove;
+
+            // Push history
+            playerHistory.push(userMove);
+
+            const iconMap = { 'ROCK': '✊', 'SCISSORS': '✌️', 'PAPER': '🖐️' };
+            const aiIcon = iconMap[aiMove];
+            
+            // Show AI choice
+            const aiChoiceDisplay = document.getElementById('gemini-hand-display');
+            aiChoiceDisplay.innerHTML = `<span class="animate-bounce inline-block">${aiIcon}</span>`;
+
+            // Setup Result Variables
+            let outcome = ''; // 'WIN' | 'LOSE' | 'TIE'
+            let finalCommentary = '';
+            let faceState = 'idle';
+
+            if (userMove === aiMove) {
+                outcome = 'TIE';
+                finalCommentary = gameResponse.reactionIfTie;
+                stats.draws++;
+                stats.streak = 0;
+                faceState = 'draw';
+            } else if (
+                (userMove === 'ROCK' && aiMove === 'SCISSORS') ||
+                (userMove === 'SCISSORS' && aiMove === 'PAPER') ||
+                (userMove === 'PAPER' && aiMove === 'ROCK')
+            ) {
+                outcome = 'WIN'; // User wins, AI loses
+                finalCommentary = gameResponse.reactionIfLoses;
+                stats.wins++;
+                stats.streak = (stats.streak < 0) ? 1 : stats.streak + 1;
+                faceState = 'lose';
+            } else {
+                outcome = 'LOSE'; // User loses, AI wins
+                finalCommentary = gameResponse.reactionIfAiWins;
+                stats.losses++;
+                stats.streak = (stats.streak > 0) ? -1 : stats.streak - 1;
+                faceState = 'win';
+            }
+
+            // Save Stats
+            localStorage.setItem('janken_stats', JSON.stringify(stats));
+
+            // Set AI face state
+            setFaceExpression(faceState);
+
+            // Display update score counters
+            updateScoresDisplay();
+
+            // Setup result overlay values
+            const resultOverlay = document.getElementById('result-overlay');
+            const resultTitle = document.getElementById('result-title');
+            const resultCommentary = document.getElementById('result-commentary');
+            const resultGlow = document.getElementById('result-glow');
+
+            document.getElementById('result-user-icon').innerText = selectedUserIcon;
+            document.getElementById('result-gemini-icon').innerText = aiIcon;
+
+            // Log details inside historical match display
+            addLogEntry(userMove, aiMove, outcome);
+
+            // Update dialogue balloon
+            document.getElementById('gemini-bubble').innerText = `「${finalCommentary}」`;
+
+            if (outcome === 'WIN') {
+                resultTitle.innerText = "YOU WIN!";
+                resultTitle.className = "text-4xl font-black tracking-widest mb-2 text-gemini-blue drop-shadow-[0_0_15px_rgba(66,133,244,0.6)] scale-110";
+                resultGlow.className = "absolute -inset-10 opacity-30 blur-2xl pointer-events-none rounded-full bg-gemini-blue";
+            } else if (outcome === 'LOSE') {
+                resultTitle.innerText = "GEMINI WINS";
+                resultTitle.className = "text-4xl font-black tracking-widest mb-2 text-gemini-pink drop-shadow-[0_0_15px_rgba(226,81,181,0.6)] scale-110";
+                resultGlow.className = "absolute -inset-10 opacity-30 blur-2xl pointer-events-none rounded-full bg-gemini-pink";
+            } else {
+                resultTitle.innerText = "DRAW GAME";
+                resultTitle.className = "text-4xl font-black tracking-widest mb-2 text-gray-400 drop-shadow-[0_0_15px_rgba(150,150,150,0.4)] scale-110";
+                resultGlow.className = "absolute -inset-10 opacity-30 blur-2xl pointer-events-none rounded-full bg-gray-500";
+            }
+
+            resultCommentary.innerText = `「${finalCommentary}」`;
+            
+            // Pop open the result overlay after brief delay
+            setTimeout(() => {
+                resultOverlay.classList.remove('hidden');
+                resultOverlay.classList.add('flex');
+            }, 600);
+
+            // Speak Gemini's final reaction vocalization
+            await speakDialogue(finalCommentary);
+        }
+
+        // Text-to-Speech Conversion using gemini-2.5-flash-preview-tts model
+        async function speakDialogue(text) {
+            try {
+                const payload = {
+                    contents: [{
+                        parts: [{ text: `Say with highly expressive personality in Japanese: ${text}` }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                // "Zephyr" (Bright/Engaging style) fits Gemini perfectly
+                                prebuiltVoiceConfig: { voiceName: "Zephyr" }
+                            }
+                        }
+                    },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
+
+                const response = await fetch(TTS_MODEL_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                    // Extract rate
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 24000;
+                    
+                    const pcmData = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmData);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    
+                    if (lastAudioUrl) {
+                        URL.revokeObjectURL(lastAudioUrl);
+                    }
+                    
+                    lastAudioUrl = URL.createObjectURL(wavBlob);
+                    
+                    const audio = new Audio(lastAudioUrl);
+                    audio.play();
+                }
+            } catch (err) {
+                console.warn("TTS Speech failed but game goes on.", err);
+            }
+        }
+
+        // Replay last voice statement
+        document.getElementById('speak-last-btn').addEventListener('click', () => {
+            if (lastAudioUrl) {
+                const audio = new Audio(lastAudioUrl);
+                audio.play();
+            } else {
+                const bubbleText = document.getElementById('gemini-bubble').innerText.replace(/[「」]/g, '');
+                speakDialogue(bubbleText);
+            }
+        });
+
+        // Decode signed PCM16 audio data to WAV file containers dynamically
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWav(pcm16, sampleRate) {
+            const buffer = new ArrayBuffer(44 + pcm16.length * 2);
+            const view = new DataView(buffer);
+            
+            // "RIFF" identifier
+            writeString(view, 0, 'RIFF');
+            // file length minus 8 bytes
+            view.setUint32(4, 36 + pcm16.length * 2, true);
+            // "WAVE" format
+            writeString(view, 8, 'WAVE');
+            // "fmt " chunk
+            writeString(view, 12, 'fmt ');
+            // format chunk length
+            view.setUint32(16, 16, true);
+            // sample format (1 = raw/uncompressed PCM)
+            view.setUint16(20, 1, true);
+            // mono channel count
+            view.setUint16(22, 1, true);
+            // sample rate
+            view.setUint32(24, sampleRate, true);
+            // byte rate
+            view.setUint32(28, sampleRate * 2, true);
+            // block alignment
+            view.setUint16(32, 2, true);
+            // bits per sample
+            view.setUint16(34, 16, true);
+            // "data" chunk
+            writeString(view, 36, 'data');
+            // data block size
+            view.setUint32(40, pcm16.length * 2, true);
+
+            // Output raw 16-bit PCM values
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16[i], true);
+            }
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        // UI Layout updates
+        function updateScoresDisplay() {
+            document.getElementById('player-score').innerText = stats.wins;
+            document.getElementById('gemini-score').innerText = stats.losses;
+            document.getElementById('draws-score').innerText = stats.draws;
+        }
+
+        function closeResultOverlay() {
+            document.getElementById('result-overlay').classList.add('hidden');
+            document.getElementById('result-overlay').classList.remove('flex');
+            document.getElementById('gemini-hand-display').innerText = '❔';
+            setFaceExpression('idle');
+            resetSelection();
+            
+            // clear canvas if sketch mode is active to encourage clean start next round
+            if (currentMode === 'sketch') {
+                clearCanvas();
+            }
+        }
+
+        function addLogEntry(user, ai, result) {
+            const logContainer = document.getElementById('match-log');
+            
+            // Remove the blank default placeholder message if it exists
+            const placeholder = logContainer.querySelector('p');
+            if (placeholder && placeholder.classList.contains('italic')) {
+                placeholder.remove();
+            }
+
+            const emojis = { 'ROCK': '✊', 'SCISSORS': '✌️', 'PAPER': '🖐️' };
+            const labels = { 'ROCK': 'グー', 'SCISSORS': 'チョキ', 'PAPER': 'パー' };
+
+            const badgeClasses = {
+                'WIN': 'bg-blue-900/40 text-blue-300 border-blue-500/30',
+                'LOSE': 'bg-pink-900/40 text-pink-300 border-pink-500/30',
+                'TIE': 'bg-gray-800/60 text-gray-400 border-gray-700'
+            };
+            const resultLabels = {
+                'WIN': 'WIN',
+                'LOSE': 'LOSE',
+                'TIE': 'DRAW'
+            };
+
+            const logEl = document.createElement('div');
+            logEl.className = "flex justify-between items-center bg-space-900/40 border border-gray-800/80 rounded-lg p-2 animate-fade-in";
+            logEl.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-gray-500">#${playerHistory.length}</span>
+                    <span class="text-xs">あなた: <b class="text-gray-100">${emojis[user]}${labels[user]}</b></span>
+                    <span class="text-xs text-gray-500">vs</span>
+                    <span class="text-xs">Gemini: <b class="text-gray-100">${emojis[ai]}${labels[ai]}</b></span>
+                </div>
+                <span class="text-[10px] px-2 py-0.5 rounded border ${badgeClasses[result]} font-bold tracking-wider">${resultLabels[result]}</span>
+            `;
+
+            logContainer.insertBefore(logEl, logContainer.firstChild);
+        }
+
+        // Loading Screen handlers
+        function showLoading(title, subtitle) {
+            document.getElementById('loading-text').innerText = title;
+            document.getElementById('loading-subtext').innerText = subtitle;
+            document.getElementById('api-loading').classList.remove('hidden');
+        }
+
+        function hideLoading() {
+            document.getElementById('api-loading').classList.add('hidden');
+        }
+
+        // Custom clean system error notifier
+        function showErrorNotification(title, message) {
+            // Simply use dialog updates inside the robot dialogue area to prevent native alert interruption
+            document.getElementById('gemini-bubble').innerText = `【${title}】${message}`;
+            setFaceExpression('lose');
+        }
+
+        // Reset Stats
+        document.getElementById('reset-stats-btn').addEventListener('click', () => {
+            if (confirm("戦績データを完全にリセットします。よろしいですか？")) {
+                stats = { wins: 0, losses: 0, draws: 0, streak: 0 };
+                playerHistory = [];
+                localStorage.setItem('janken_stats', JSON.stringify(stats));
+                updateScoresDisplay();
+                
+                const logContainer = document.getElementById('match-log');
+                logContainer.innerHTML = `<p class="text-gray-500 text-xs italic">対戦が始まるとここに履歴が記録されます。</p>`;
+                
+                document.getElementById('gemini-bubble').innerText = "「データが消えてしまいましたね。さあ、最初からお手並み拝見といきましょう！」";
+                speakDialogue("最初からお手並み拝見といきましょう！");
+                resetSelection();
+            }
+        });
+
+        // Initialize things on startup
+        window.onload = function() {
+            setFaceExpression('idle');
+            // Standard subtle spin effect on aura background
+            const style = document.createElement('style');
+            style.innerHTML = `
+                @keyframes spin-slow {
+                    from { transform: rotate(0deg); }
+                    to { transform: rotate(360deg); }
+                }
+                .animate-spin-slow {
+                    animation: spin-slow 12s linear infinite;
+                }
+                @keyframes fadeIn {
+                    from { opacity: 0; transform: translateY(-5px); }
+                    to { opacity: 1; transform: translateY(0); }
+                }
+                .animate-fade-in {
+                    animation: fadeIn 0.3s ease-out forwards;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+    </script>
+</body>
+</html>
